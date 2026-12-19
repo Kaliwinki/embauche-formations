@@ -143,7 +143,7 @@
     float h = hash(id);
     vec2 off = vec2(hash(id+7.1), hash(id+3.7))-.5;
     float d = length(f-off*.7);
-    float s = smoothstep(.08,.0,d) * step(.82,h);
+    float s = smoothstep(.055,.0,d) * step(.93,h);
     float tw = .75 + .25*sin(iTime*(1.+h*3.) + h*40.);
     vec3 tint = mix(vec3(.75,.85,1.), vec3(1.,.9,.75), hash(id+11.3));
     return tint * s * bright * tw;
@@ -151,40 +151,38 @@
   void main(){
     vec2 uv = (gl_FragCoord.xy*2. - iResolution) / min(iResolution.x,iResolution.y);
     vec2 par = (iMouse/iResolution - .5) * .06;
-    vec2 p = uv - par;
+    vec2 p = uv - par - vec2(.16,.12);
     float t = iTime*.12;
     // nebula
-    float neb = fbm(p*1.6 + vec2(t*.4,-t*.25));
-    vec3 col = vec3(.012,.016,.035);
-    col += mix(vec3(.02,.05,.13), vec3(.10,.03,.16), neb) * smoothstep(.35,.95,neb);
+    vec3 col = vec3(.004,.004,.008);
     // lensed starfield
     float rp = length(p);
     vec2 sp = p * (1. + .10/(rp+.25));
-    col += stars(sp + vec2(t*.15,0.), 14., .55);
-    col += stars(sp*1.7 - vec2(t*.1,0.), 22., .35);
+    col += stars(sp + vec2(t*.15,0.), 16., .8);
+    col += stars(sp*1.7 - vec2(t*.1,0.), 26., .5);
     // accretion disk (tilted ellipse)
-    float ca = cos(-.20), sa = sin(-.20);
+    float ca = cos(.34), sa = sin(.34);
     vec2 q = mat2(ca,-sa,sa,ca) * p;
-    q.y *= 3.1;
+    q.y *= 3.6;
     float r = length(q);
     float ang = atan(q.y,q.x);
     float swirl = ang + 1.9/(r+.18) - iTime*.55;
     float bands = fbm(vec2(swirl*2.2, r*16. - iTime*.8));
     float streaks = .55 + .45*sin(swirl*9. + bands*7.);
-    float diskMask = smoothstep(.98,.55,r) * smoothstep(.20,.34,r);
+    float diskMask = smoothstep(1.18,.58,r) * smoothstep(.17,.32,r);
     float doppler = .65 + .75*smoothstep(.6,-.6,q.x);
-    vec3 diskCol = mix(vec3(1.,.42,.10), vec3(1.,.78,.42), bands);
-    diskCol = mix(diskCol, vec3(.75,.85,1.), smoothstep(.42,.22,r)*.55);
-    vec3 disk = diskCol * diskMask * (0.35 + bands*1.15) * streaks * doppler;
-    disk += vec3(1.,.62,.28) * exp(-abs(r-.34)*14.) * .55 * doppler;
+    vec3 diskCol = mix(vec3(1.,.72,.80), vec3(1.,.98,.99), bands);
+    diskCol = mix(diskCol, vec3(1.), smoothstep(.45,.24,r)*.7);
+    vec3 disk = diskCol * diskMask * (0.45 + bands*1.5) * streaks * doppler;
+    disk += vec3(1.,.82,.88) * exp(-abs(r-.33)*13.) * .8 * doppler;
     col += disk;
     // black hole shadow
-    float shadow = smoothstep(.205,.185,rp);
+    float shadow = smoothstep(.215,.20,rp);
     col = mix(col, vec3(0.), shadow);
     // photon ring
-    float ring = exp(-abs(rp-.215)*55.);
-    col += vec3(1.,.80,.55) * ring * 1.15;
-    col += vec3(.55,.70,1.) * exp(-abs(rp-.24)*22.) * .22;
+    float ring = exp(-abs(rp-.222)*80.);
+    col += vec3(.96,.97,1.) * ring * 1.2;
+    col += vec3(.85,.88,.95) * exp(-abs(rp-.245)*26.) * .18;
     // front edge of the disk crossing the shadow
     float front = diskMask * smoothstep(.02,-.10,p.y) * smoothstep(-.34,-.16,p.y);
     col += disk * front * .85;
