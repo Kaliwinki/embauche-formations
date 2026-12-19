@@ -161,7 +161,7 @@
     col += stars(sp + vec2(t*.15,0.), 16., .8);
     col += stars(sp*1.7 - vec2(t*.1,0.), 26., .5);
     // accretion disk (tilted ellipse)
-    float ca = cos(.34), sa = sin(.34);
+    float ca = cos(-.34), sa = sin(-.34);
     vec2 q = mat2(ca,-sa,sa,ca) * p;
     q.y *= 3.6;
     float r = length(q);
