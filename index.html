@@ -86,9 +86,7 @@
 </head>
 <body>
   <div class="fallback" aria-hidden="true"></div>
-  <iframe class="shader" title="Effet visuel de fond"
-    src="https://www.shadertoy.com/embed/7csyRf?gui=false&amp;t=10&amp;paused=false&amp;muted=false"
-    loading="eager" allowfullscreen></iframe>
+  <canvas class="shader" id="bg" aria-hidden="true"></canvas>
   <div class="veil" aria-hidden="true"></div>
 
   <header>
@@ -112,8 +110,132 @@
     </div>
   </header>
 
-  <a class="credit" href="https://www.shadertoy.com/view/7csyRf" target="_blank" rel="noopener">Effet : Shadertoy</a>
+  <a class="credit" href="https://www.shadertoy.com/view/7csyRf" target="_blank" rel="noopener">Effet inspiré de Shadertoy</a>
 
+
+<script>
+(function(){
+  const canvas = document.getElementById('bg');
+  const gl = canvas.getContext('webgl', {antialias:false, alpha:false});
+  if(!gl) return;
+  const vs = `attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+  const fs = `
+  precision highp float;
+  uniform vec2 iResolution;
+  uniform float iTime;
+  uniform vec2 iMouse;
+  float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+  float noise(vec2 p){
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+               mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
+  }
+  float fbm(vec2 p){
+    float v = 0., a = .5;
+    for(int i=0;i<5;i++){ v += a*noise(p); p = p*2.03 + vec2(17.3,9.1); a *= .5; }
+    return v;
+  }
+  vec3 stars(vec2 uv, float scale, float bright){
+    vec2 g = uv*scale;
+    vec2 id = floor(g);
+    vec2 f = fract(g)-.5;
+    float h = hash(id);
+    vec2 off = vec2(hash(id+7.1), hash(id+3.7))-.5;
+    float d = length(f-off*.7);
+    float s = smoothstep(.08,.0,d) * step(.82,h);
+    float tw = .75 + .25*sin(iTime*(1.+h*3.) + h*40.);
+    vec3 tint = mix(vec3(.75,.85,1.), vec3(1.,.9,.75), hash(id+11.3));
+    return tint * s * bright * tw;
+  }
+  void main(){
+    vec2 uv = (gl_FragCoord.xy*2. - iResolution) / min(iResolution.x,iResolution.y);
+    vec2 par = (iMouse/iResolution - .5) * .06;
+    vec2 p = uv - par;
+    float t = iTime*.12;
+    // nebula
+    float neb = fbm(p*1.6 + vec2(t*.4,-t*.25));
+    vec3 col = vec3(.012,.016,.035);
+    col += mix(vec3(.02,.05,.13), vec3(.10,.03,.16), neb) * smoothstep(.35,.95,neb);
+    // lensed starfield
+    float rp = length(p);
+    vec2 sp = p * (1. + .10/(rp+.25));
+    col += stars(sp + vec2(t*.15,0.), 14., .55);
+    col += stars(sp*1.7 - vec2(t*.1,0.), 22., .35);
+    // accretion disk (tilted ellipse)
+    float ca = cos(-.20), sa = sin(-.20);
+    vec2 q = mat2(ca,-sa,sa,ca) * p;
+    q.y *= 3.1;
+    float r = length(q);
+    float ang = atan(q.y,q.x);
+    float swirl = ang + 1.9/(r+.18) - iTime*.55;
+    float bands = fbm(vec2(swirl*2.2, r*16. - iTime*.8));
+    float streaks = .55 + .45*sin(swirl*9. + bands*7.);
+    float diskMask = smoothstep(.98,.55,r) * smoothstep(.20,.34,r);
+    float doppler = .65 + .75*smoothstep(.6,-.6,q.x);
+    vec3 diskCol = mix(vec3(1.,.42,.10), vec3(1.,.78,.42), bands);
+    diskCol = mix(diskCol, vec3(.75,.85,1.), smoothstep(.42,.22,r)*.55);
+    vec3 disk = diskCol * diskMask * (0.35 + bands*1.15) * streaks * doppler;
+    disk += vec3(1.,.62,.28) * exp(-abs(r-.34)*14.) * .55 * doppler;
+    col += disk;
+    // black hole shadow
+    float shadow = smoothstep(.205,.185,rp);
+    col = mix(col, vec3(0.), shadow);
+    // photon ring
+    float ring = exp(-abs(rp-.215)*55.);
+    col += vec3(1.,.80,.55) * ring * 1.15;
+    col += vec3(.55,.70,1.) * exp(-abs(rp-.24)*22.) * .22;
+    // front edge of the disk crossing the shadow
+    float front = diskMask * smoothstep(.02,-.10,p.y) * smoothstep(-.34,-.16,p.y);
+    col += disk * front * .85;
+    // vignette
+    col *= 1. - .38*dot(uv*.62,uv*.62);
+    gl_FragColor = vec4(col,1.);
+  }`;
+  function sh(type,src){
+    const s = gl.createShader(type);
+    gl.shaderSource(s,src); gl.compileShader(s);
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER,vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(prog);
+  if(!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,buf);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog,'p');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const uRes = gl.getUniformLocation(prog,'iResolution');
+  const uTime = gl.getUniformLocation(prog,'iTime');
+  const uMouse = gl.getUniformLocation(prog,'iMouse');
+  let mx = innerWidth/2, my = innerHeight/2;
+  addEventListener('pointermove',e=>{ mx=e.clientX; my=innerHeight-e.clientY; },{passive:true});
+  function resize(){
+    const dpr = Math.min(devicePixelRatio||1, 1.5);
+    canvas.width = Math.floor(innerWidth*dpr);
+    canvas.height = Math.floor(innerHeight*dpr);
+    gl.viewport(0,0,canvas.width,canvas.height);
+  }
+  addEventListener('resize',resize);
+  resize();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const start = performance.now();
+  function frame(now){
+    gl.uniform2f(uRes,canvas.width,canvas.height);
+    gl.uniform1f(uTime,(now-start)/1000);
+    const dpr = Math.min(devicePixelRatio||1,1.5);
+    gl.uniform2f(uMouse,mx*dpr,my*dpr);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    if(!reduced && !document.hidden) requestAnimationFrame(frame);
+    else if(!reduced) setTimeout(()=>requestAnimationFrame(frame),400);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
 <script>
   const btn = document.getElementById('menuBtn');
   const dd = document.getElementById('dropdown');
