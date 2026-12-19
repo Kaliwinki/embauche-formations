@@ -73,10 +73,14 @@
     text-shadow:0 1px 6px rgba(0,0,0,.7);
   }
   .credit:hover{color:#fff}
-  @media (max-width:560px){
-    .brand{font-size:.92rem}
-    .btn{padding:.5rem .8rem;font-size:.86rem}
-    header{gap:.45rem;padding-left:.7rem;padding-right:.7rem}
+  @media (max-width:640px){
+    .brand{display:none}
+    header{justify-content:flex-end;gap:.45rem;padding-left:.7rem;padding-right:.7rem}
+    .btn{padding:.5rem .75rem;font-size:.85rem}
+  }
+  @media (max-width:380px){
+    .btn{padding:.45rem .6rem;font-size:.8rem}
+    header{gap:.35rem}
   }
 </style>
 </head>
